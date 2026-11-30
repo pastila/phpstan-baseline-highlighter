@@ -1,6 +1,7 @@
 package dev.baselinehighlighter.mcp
 
 import com.intellij.mcpserver.*
+import com.intellij.mcpserver.impl.util.asTools
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -45,13 +46,11 @@ class BaselineMcpToolsetTest : BasePlatformTestCase() {
         PlatformTestUtil.waitWithEventsDispatching("Baseline index did not update", { condition(index) }, 15)
     }
 
-    private fun tools(): List<McpTool> = McpToolsProvider.EP.extensionList.flatMap { it.getTools() }
-        .filter { it.descriptor.name in setOf("find_baseline_entries", "open_baseline_entry", "get_baseline_status", "get_error_identifier_info") }
+    private fun tools(): List<McpTool> = McpToolset.EP.extensionList.filterIsInstance<BaselineMcpToolset>().single().asTools()
 
     private fun call(name: String, args: JsonObject = buildJsonObject {}): McpToolCallResult {
         val tool = tools().single { it.descriptor.name == name }
-        // The server added context fields between platform 252 and 262. Use its runtime
-        // constructor defaults so this test exercises the same built plugin on both SDKs.
+        // Use the runtime constructor defaults for context fields that vary by SDK.
         val optionsConstructor = Class.forName("com.intellij.mcpserver.impl.McpServerService\$McpSessionOptions").kotlin.primaryConstructor!!
         val options = optionsConstructor.callBy(optionsConstructor.parameters.filterNot { it.isOptional }.associateWith {
             (it.type.classifier as KClass<*>).java.enumConstants.first()
@@ -59,7 +58,7 @@ class BaselineMcpToolsetTest : BasePlatformTestCase() {
         val fields = mapOf(
             "callId" to 1, "clientInfo" to ClientInfo("baseline-test", "1"), "project" to project,
             "mcpToolDescriptor" to tool.descriptor, "rawArguments" to args, "meta" to buildJsonObject {},
-            "mcpSessionOptions" to options, "headers" to emptyMap<String, List<String>>(), "sessionId" to "baseline-test",
+            "mcpSessionOptions" to options, "sessionId" to "baseline-test",
         )
         val constructor = McpCallInfo::class.primaryConstructor!!
         val info = constructor.callBy(constructor.parameters.filter { fields.containsKey(it.name) }.associateWith { fields[it.name] })

@@ -87,11 +87,12 @@ class RaketaPhpDeclarationProvider : PhpDeclarationProvider {
 
     // Use Raketa's namespace and import resolution for parent classes and PHP attributes.
     private val classNameResolver by lazy {
-        try {
-            javaClass.classLoader.loadClass("ru.raketa.php.PhpSymbolsKt")
-                .getMethod("phpClassName", String::class.java, ASTNode::class.java)
-        } catch (_: ReflectiveOperationException) {
-            null
+        sequenceOf("ru.raketa.php.resolve.PhpNameResolutionKt", "ru.raketa.php.PhpSymbolsKt").firstNotNullOfOrNull { owner ->
+            try {
+                javaClass.classLoader.loadClass(owner).getMethod("phpClassName", String::class.java, ASTNode::class.java)
+            } catch (_: ReflectiveOperationException) {
+                null
+            }
         }
     }
 

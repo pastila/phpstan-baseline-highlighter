@@ -10,7 +10,7 @@ Baseline фиксирует исключения, поэтому маркер **
 
 ## Установка и настройка
 
-1. Скачайте ZIP из [последнего релиза](https://github.com/pastila/phpstan-baseline-highlighter/releases/latest) или соберите `build/distributions/phpstan-baseline-highlighter-0.1.18.zip` из текущего кода.
+1. Скачайте ZIP из [последнего релиза](https://github.com/pastila/phpstan-baseline-highlighter/releases/latest) или соберите `build/distributions/phpstan-baseline-highlighter-0.1.19.zip` из текущего кода.
 2. Откройте **Settings → Plugins → ⚙ → Install Plugin from Disk** и выберите ZIP целиком.
 3. В проекте откройте **Settings → Languages & Frameworks → PHPStan Baseline Highlighter**.
 4. Выберите или создайте профиль. Нажмите **Import from PHPStan config…** и выберите `.neon` или `.neon.dist` нужной конфигурации либо добавьте baseline кнопкой **+**. Проверьте строки в таблице и нажмите **Apply**.
@@ -231,6 +231,8 @@ python3 tools/prepare-local-sdk.py /path/to/Raketa .intellijPlatform/local-sdk
   -PjetBrainsPhpPluginPath=/path/to/JetBrainsPHP \
   -PtestFrameworkVersion=262.11879.100
 ```
+
+Для Raketa 2026.3 (`263.8311.SNAPSHOT`) запустите Gradle на JBR 25 с `-PtestFrameworkVersion=263.8311.35`.
 
 Для проверки сборки из исходников `raketa-storm` соберите `./bazel.cmd build //raketa/php` в том репозитории и поместите `out/bazel-bin/raketa/php/php.jar` в каталог `lib` тестового плагина. При использовании SDK со встроенным Raketa PHP пропустите `raketaPhpPluginPath`.
 

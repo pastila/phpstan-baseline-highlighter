@@ -75,6 +75,13 @@ dependencies {
             if (raketaPhpPluginPath.isPresent) testLocalPlugin(raketaPhpPluginPath.get())
             else testBundledPlugin("ru.raketa.php")
             testBundledPlugin("intellij.testRunner.plugin")
+            // Load the platform modules that Raketa 263 moved into separate bundled plugins.
+            if (localPath != null && file("$localPath/plugins/platform-vcs-plugin").isDirectory) {
+                testBundledPlugin("com.intellij.platform.vcs")
+            }
+            if (localPath != null && file("$localPath/plugins/platform-structureView-plugin").isDirectory) {
+                testBundledPlugin("com.intellij.structureView")
+            }
         }
         if (providers.gradleProperty("platformType").get() == "IU" && localPath == null) bundledModules("com.intellij.modules.ultimate")
         bundledPlugin("com.intellij.modules.json")
