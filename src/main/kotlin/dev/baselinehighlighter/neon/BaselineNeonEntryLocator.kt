@@ -27,8 +27,8 @@ internal object BaselineNeonEntryLocator {
         if (offset < 0 || offset >= document.textLength) return null
         val currentLine = document.getLineNumber(offset)
         val line = line(document, currentLine) ?: return null
-        val field = line.body.removePrefix("-").trimStart().substringBefore(':')
-        if (field !in setOf("message", "identifier", "path")) return null
+        val field = line.body.removePrefix("-").trimStart().substringBefore(':').trim()
+        if (field !in setOf("message", "rawMessage", "identifier", "path")) return null
         val stamp = document.modificationStamp
         document.getUserData(entryKey)?.takeIf { it.stamp == stamp && offset >= it.start && offset < it.end }?.let { return it.entry }
         val header = header(document, stamp) ?: return null

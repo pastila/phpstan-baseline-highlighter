@@ -20,14 +20,24 @@ object BaselineParser {
         fun finish() {
             if (!activeItem) return
             val message = fields["message"]
+            val rawMessage = fields["rawMessage"]
             val path = fields["path"]
-            if (message == null || path == null || message.value.isEmpty() || path.value.isEmpty()) {
-                issue(itemLine, "entry.requires.message.path")
+            if (message != null && rawMessage != null) {
+                issue(itemLine, "entry.conflicting.message")
             } else {
-                val count = fields["count"]?.value?.toIntOrNull()
-                if (fields.containsKey("count") && (count == null || count <= 0)) issue(itemLine, "entry.invalid.count")
-                if (path.value.any { it in "*?[]%" || it == '\u0000' }) issue(path.line, "entry.unsupported.path")
-                entries += BaselineEntry(message.value, path.value, fields["identifier"]?.value, count, message.range, message.line, fields["identifier"]?.range, path.range)
+                val diagnostic = message ?: rawMessage
+                if (diagnostic == null || path == null || diagnostic.value.isEmpty() || path.value.isEmpty()) {
+                    issue(itemLine, "entry.requires.message.path")
+                } else {
+                    val count = fields["count"]?.value?.toIntOrNull()
+                    if (fields.containsKey("count") && (count == null || count <= 0)) issue(itemLine, "entry.invalid.count")
+                    if (path.value.any { it in "*?[]%" || it == '\u0000' }) issue(path.line, "entry.unsupported.path")
+                    entries += BaselineEntry(
+                        diagnostic.value, path.value, fields["identifier"]?.value, count,
+                        diagnostic.range, diagnostic.line, fields["identifier"]?.range, path.range,
+                        rawMessage = rawMessage != null,
+                    )
+                }
             }
             fields.clear()
             activeItem = false
@@ -83,7 +93,7 @@ object BaselineParser {
                 return@forEachIndexed
             }
             val key = content.substring(0, colon).trim()
-            if (key !in setOf("message", "identifier", "count", "path")) {
+            if (key !in setOf("message", "rawMessage", "identifier", "count", "path")) {
                 issue(line.number, "unsupported.field:$key")
                 return@forEachIndexed
             }
@@ -107,7 +117,8 @@ object BaselineParser {
     internal fun scalar(text: String): Pair<String, Int> {
         require(text.isNotEmpty() && !text.startsWith("'''") && !text.startsWith("\"\"\""))
         if (text[0] != '\'' && text[0] != '"') {
-            val raw = text.substringBefore(" #").trimEnd()
+            val comment = text.indices.firstOrNull { i -> text[i] == '#' && i > 0 && text[i - 1].isWhitespace() }
+            val raw = (if (comment == null) text else text.substring(0, comment)).trimEnd()
             require(raw.isNotEmpty() && raw.first() !in "[{#" && raw.lowercase() !in listOf("null", "true", "false", "yes", "no", "~"))
             return raw to raw.length
         }

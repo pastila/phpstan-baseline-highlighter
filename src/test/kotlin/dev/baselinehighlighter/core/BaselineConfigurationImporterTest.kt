@@ -139,4 +139,24 @@ class BaselineConfigurationImporterTest {
         assertEquals(3, reads.size)
         assertTrue(result.issues.isEmpty())
     }
+
+    @Test fun `imports baselines using rawMessage alongside legacy message format`() {
+        val rawBaseline = """
+            parameters:
+              ignoreErrors:
+                -
+                  rawMessage: 'Method App\Service::save() has no return type specified.'
+                  identifier: missingType.return
+                  count: 1
+                  path: ../src/Service.php
+        """.trimIndent()
+        val files = mapOf(
+            "/project/phpstan.neon" to "includes:\n  - raw.neon\n  - legacy.neon\n",
+            "/project/raw.neon" to rawBaseline,
+            "/project/legacy.neon" to baseline,
+        )
+        val result = BaselineConfigurationImporter.discover("/project/phpstan.neon", { BaselineConfigurationImporter.Content(files[it]) })
+        assertEquals(listOf("/project/raw.neon", "/project/legacy.neon"), result.sources)
+        assertTrue(result.issues.isEmpty())
+    }
 }

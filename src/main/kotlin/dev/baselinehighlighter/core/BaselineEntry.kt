@@ -10,6 +10,7 @@ data class BaselineEntry(
     val line: Int,
     val identifierRange: SourceRange? = null,
     val pathRange: SourceRange? = null,
+    val rawMessage: Boolean = false,
 )
 data class ParseIssue(val line: Int, val message: String)
 data class ParseResult(val entries: List<BaselineEntry>, val issues: List<ParseIssue>)
@@ -23,5 +24,5 @@ data class IndexedEntry(
     val sourcePath: String,
     val targetPath: String,
     val entry: BaselineEntry,
-    val owner: OwnerHint? = BaselineMessageClassifier.owner(entry.message),
+    val owner: OwnerHint? = BaselineMessageClassifier.owner(entry),
 )

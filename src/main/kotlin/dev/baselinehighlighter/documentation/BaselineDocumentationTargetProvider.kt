@@ -72,7 +72,7 @@ internal class BaselineDocumentationTarget(private val file: PsiFile, private va
 
     private companion object {
         fun sameEntry(first: BaselineEntry, second: BaselineEntry): Boolean = first.identifier == second.identifier &&
-            first.message == second.message && first.path == second.path && first.count == second.count
+            first.message == second.message && first.rawMessage == second.rawMessage && first.path == second.path && first.count == second.count
     }
 
     private fun html(current: BaselineEntry): String = buildString {
@@ -83,7 +83,7 @@ internal class BaselineDocumentationTarget(private val file: PsiFile, private va
         append(DocumentationMarkup.CONTENT_START)
         info.errorGroup?.let { append("<p>${escape(message("documentation.group", it))}</p>") }
         append("<p>${escape(info.explanation ?: message("documentation.unavailable"))}</p>")
-        append("<p>${escape(BaselineMessageClassifier.display(current.message).take(500))}</p>")
+        append("<p>${escape(BaselineMessageClassifier.display(current).take(500))}</p>")
         append("<p><i>${escape(message("tooltip.unverified"))}</i></p>")
         info.documentationUrl?.let { append("<p><a href=\"${escape(it)}\">${escape(message("documentation.open"))}</a></p>") }
         PhpatRuleResolver.resolve(file, current.identifier).forEach { target ->

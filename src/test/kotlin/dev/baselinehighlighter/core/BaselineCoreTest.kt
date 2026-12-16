@@ -59,11 +59,72 @@ class BaselineCoreTest {
     }
 
     @Test fun `unsupported structures never produce partial markers`() {
-        for (fields in listOf("message: '#^X$#'\npaths: [src/A.php]", "message: '#^X$#'\npath: src/*.php", "message: '#^X$#'\npath: src/A.php\nrawMessage: X", "message: '#^X$#'\npath: src/A.php\ncount: -1")) {
+        for (fields in listOf("message: '#^X$#'\npaths: [src/A.php]", "message: '#^X$#'\npath: src/*.php", "message: '#^X$#'\npath: src/A.php\nrawMessage: X", "rawMessages:\n  - X\npath: src/A.php", "message: '#^X$#'\npath: src/A.php\ncount: -1")) {
             val result = parse(fields)
             assertTrue(fields, result.issues.isNotEmpty())
             assertTrue(fields, result.entries.isEmpty())
         }
+    }
+
+    @Test fun `rawMessage entries parse quoted unquoted mixed and inline forms and classify owners literally`() {
+        val source = "\uFEFFparameters:\r\n\tignoreErrors:\r\n" +
+            "\t\t-\r\n\t\t\trawMessage: 'Method App\\Service::save() has no return type specified.' # comment\r\n\t\t\tidentifier: missingType.return\r\n\t\t\tcount: 2\r\n\t\t\tpath: ../src/Service.php\r\n" +
+            "\t\t-\r\n\t\t\trawMessage: Property App\\Service::\$value has no type specified.\t# unquoted\r\n\t\t\tidentifier: missingType.property\r\n\t\t\tcount: 1\r\n\t\t\tpath: ../src/Service.php\r\n" +
+            "\t\t- rawMessage: \"Function App\\\\run() has no return type specified.\"\r\n\t\t  path: ../src/Service.php\r\n" +
+            "\t\t-\r\n\t\t\trawMessage: '#^Method App\\\\Service\\:\\:save\\(\\) has no return type specified\\.$#'\r\n\t\t\tpath: ../src/Service.php\r\n" +
+            "\t\t-\r\n\t\t\tmessage: '#^Method App\\\\Service\\:\\:other\\(\\) has no return type specified\\.$#'\r\n\t\t\tpath: ../src/Service.php\r\n"
+        val result = BaselineParser.parse(source)
+        assertEquals(emptyList<ParseIssue>(), result.issues)
+        assertEquals(5, result.entries.size)
+
+        val method = result.entries[0]
+        assertTrue(method.rawMessage)
+        assertEquals("Method App\\Service::save() has no return type specified.", method.message)
+        assertEquals(OwnerHint("App\\Service", "save"), BaselineMessageClassifier.owner(method))
+        assertEquals(method.message, BaselineMessageClassifier.display(method))
+        assertEquals("'Method App\\Service::save() has no return type specified.'", source.substring(method.range.start, method.range.end))
+
+        val property = result.entries[1]
+        assertTrue(property.rawMessage)
+        assertEquals("Property App\\Service::\$value has no type specified.", property.message)
+        assertEquals(OwnerHint("App\\Service"), BaselineMessageClassifier.owner(property))
+        assertEquals("Property App\\Service::\$value has no type specified.", source.substring(property.range.start, property.range.end))
+
+        val function = result.entries[2]
+        assertTrue(function.rawMessage)
+        assertEquals(OwnerHint(functionName = "App\\run"), BaselineMessageClassifier.owner(function))
+
+        val regexLooking = result.entries[3]
+        assertTrue(regexLooking.rawMessage)
+        assertEquals("#^Method App\\\\Service\\:\\:save\\(\\) has no return type specified\\.$#", BaselineMessageClassifier.display(regexLooking))
+        assertNull(BaselineMessageClassifier.owner(regexLooking))
+
+        val legacy = result.entries[4]
+        assertFalse(legacy.rawMessage)
+        assertEquals(OwnerHint("App\\Service", "other"), BaselineMessageClassifier.owner(legacy))
+        assertEquals("Method App\\Service::other() has no return type specified.", BaselineMessageClassifier.display(legacy))
+    }
+
+    @Test fun `rawMessage supports all literal declaration classes and rejects conflicts or duplicates`() {
+        for ((text, expected) in listOf(
+            "Public method \"App\\Service::save()\" is never used" to OwnerHint("App\\Service", "save"),
+            "Return type (void) of method App\\Service::execute() should be compatible with return type (int|null) of method App\\ParentService::execute()" to OwnerHint("App\\Service", "execute"),
+            "rule: App\\Service should be named matching the regex /.*Service$/" to OwnerHint("App\\Service"),
+            "Class App\\Service has PHPDoc tag @method for method findBy() with invalid return type." to OwnerHint("App\\Service"),
+            "Call to an undefined method App\\Other::run()." to null,
+            "Property App\\Dependency::\$value (string) in isset() is not nullable." to null,
+        )) {
+            val entry = BaselineEntry(text, "src/A.php", null, 1, SourceRange(0, 1), 1, rawMessage = true)
+            assertEquals(text, expected, BaselineMessageClassifier.owner(entry))
+            assertEquals(text, BaselineMessageClassifier.display(entry))
+        }
+        val conflict = parse("message: '#^X$#'\nrawMessage: 'X'\npath: A.php")
+        assertEquals("entry.conflicting.message", conflict.issues.single().message)
+        assertTrue(conflict.entries.isEmpty())
+        val duplicate = parse("rawMessage: 'X'\nrawMessage: 'Y'\npath: A.php")
+        assertEquals("duplicate.field:rawMessage", duplicate.issues.single().message)
+        val emptyRaw = parse("rawMessage: ''\npath: A.php")
+        assertEquals("entry.requires.message.path", emptyRaw.issues.single().message)
     }
 
     @Test fun `malformed escaped strings and duplicate fields are diagnosed`() {

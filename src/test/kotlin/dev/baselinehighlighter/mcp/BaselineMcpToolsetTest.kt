@@ -411,4 +411,41 @@ class BaselineMcpToolsetTest : BasePlatformTestCase() {
         status = json(call("get_baseline_status"))
         assertEquals("unavailable", status["sources"]!!.jsonArray.single().jsonObject["state"]!!.jsonPrimitive.content)
     }
+
+    fun testBehaviorRawMessageEntriesSearchAndOpenViaMcp() {
+        val php = myFixture.addFileToProject("src/Service.php", "<?php namespace App; class Service { public function save() {} }").virtualFile
+        val neon = myFixture.addFileToProject("config/raw.neon", """
+            parameters:
+              ignoreErrors:
+                -
+                  rawMessage: 'Method App\Service::save() has no return type specified.'
+                  identifier: missingType.return
+                  count: 1
+                  path: ../src/Service.php
+                -
+                  rawMessage: 'Unsafe usage of new static().'
+                  identifier: new.static
+                  count: 2
+                  path: ../src/Service.php
+        """.trimIndent()).virtualFile
+        project.service<BaselineSettings>().replace(BaselineSettings.Data(sources = mutableListOf(BaselineSettings.Source(path = neon.path))))
+        project.service<BaselineIndexService>().reload()
+        awaitIndex { !it.isUpdating && it.entries(php.path).size == 2 }
+        val method = json(call("find_baseline_entries", buildJsonObject { put("className", "App\\Service"); put("methodName", "save") }))
+        assertEquals(1, method["total"]!!.jsonPrimitive.int)
+        val entry = method["entries"]!!.jsonArray.single().jsonObject
+        assertEquals("Method App\\Service::save() has no return type specified.", entry["message"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, entry["messagePattern"])
+        assertEquals("missingType.return", entry["identifier"]!!.jsonPrimitive.content)
+        val id = entry["entryId"]!!.jsonPrimitive.content
+        val opened = json(call("open_baseline_entry", buildJsonObject { put("entryId", id) }))
+        assertTrue(opened["opened"]!!.jsonPrimitive.boolean)
+        val editor = FileEditorManager.getInstance(project).selectedTextEditor!!
+        assertEquals("'Method App\\Service::save() has no return type specified.'", editor.selectionModel.selectedText)
+        val document = FileDocumentManager.getInstance().getDocument(neon)!!
+        WriteCommandAction.runWriteCommandAction(project) {
+            document.setText(document.text.replaceFirst("rawMessage:", "message:"))
+        }
+        assertTrue(call("open_baseline_entry", buildJsonObject { put("entryId", id) }).isError)
+    }
 }

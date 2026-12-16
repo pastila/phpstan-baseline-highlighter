@@ -107,7 +107,7 @@ class BaselineQueryService(private val project: Project) {
     }
 
     private fun match(entry: IndexedEntry, className: String?, methodName: String?, binding: String, functionName: String?): Match {
-        val fields = listOf(entry.sourcePath, entry.entry.path, entry.entry.message, entry.entry.identifier.orEmpty(), entry.entry.count.toString(), entry.entry.range.toString())
+        val fields = listOf(entry.sourcePath, entry.entry.path, entry.entry.message, entry.entry.rawMessage.toString(), entry.entry.identifier.orEmpty(), entry.entry.count.toString(), entry.entry.range.toString())
         val identity = fields.joinToString("") { "${it.length}:$it" }
         val id = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         return Match(id, entry, className, methodName, binding, functionName)

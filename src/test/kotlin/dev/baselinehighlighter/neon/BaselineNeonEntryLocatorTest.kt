@@ -60,4 +60,21 @@ class BaselineNeonEntryLocatorTest : BasePlatformTestCase() {
         assertEquals("../src/Target.php", found.path)
         assertNull(BaselineNeonEntryLocator.entryAt(document, text.lastIndexOf("../src/Target.php")))
     }
+
+    fun testRawMessageEntriesAreLocatedAcrossFields() {
+        val rawEntry = "    -\n      rawMessage: 'Method App\\Service::save() has no return type specified.'\n      identifier: missingType.return\n      count: 1\n      path: ../src/Target.php\n"
+        val inlineRaw = "    - rawMessage: Property App\\Service::\$value has no type specified.\n      identifier: missingType.property\n      path: ../src/Other.php\n"
+        val text = header + rawEntry + inlineRaw
+        val document = EditorFactory.getInstance().createDocument(text)
+        for (needle in listOf("Method App\\Service", "missingType.return", "../src/Target.php")) {
+            val found = BaselineNeonEntryLocator.entryAt(document, text.indexOf(needle))!!
+            assertTrue(needle, found.rawMessage)
+            assertEquals("Method App\\Service::save() has no return type specified.", found.message)
+            assertEquals("missingType.return", found.identifier)
+        }
+        val inlineFound = BaselineNeonEntryLocator.entryAt(document, text.indexOf("Property App"))!!
+        assertTrue(inlineFound.rawMessage)
+        assertEquals("Property App\\Service::\$value has no type specified.", inlineFound.message)
+        assertEquals("../src/Other.php", inlineFound.path)
+    }
 }

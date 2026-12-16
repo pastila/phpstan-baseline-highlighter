@@ -361,4 +361,49 @@ class BaselineIntegrationTest : BasePlatformTestCase() {
         assertFalse(methodIsBound(myFixture.file, "save"))
         assertTrue(methodIsBound(myFixture.file, "other"))
     }
+
+    fun testBehaviorRawMessageProducesMarkersTooltipAndNavigation() {
+        val php = myFixture.addFileToProject("src/Service.php", """
+            <?php
+            namespace App;
+            class Service {
+                public ${'$'}value;
+                public function save() {}
+                public function other() {}
+            }
+        """.trimIndent()).virtualFile
+        val neon = myFixture.addFileToProject("config/raw-baseline.neon", """
+            parameters:
+              ignoreErrors:
+                -
+                  rawMessage: 'Method App\Service::save() has no return type specified.'
+                  identifier: missingType.return
+                  count: 1
+                  path: ../src/Service.php
+                -
+                  rawMessage: Property App\Service::${'$'}value has no type specified.
+                  identifier: missingType.property
+                  count: 1
+                  path: ../src/Service.php
+        """.trimIndent()).virtualFile
+        project.service<BaselineSettings>().replace(BaselineSettings.Data(sources = mutableListOf(BaselineSettings.Source(path = neon.path))))
+        project.service<BaselineIndexService>().reload()
+        awaitIndex { !it.isUpdating && it.entries(php.path).size == 2 }
+        myFixture.configureFromExistingVirtualFile(php)
+        assertTrue(methodIsBound(myFixture.file, "save"))
+        assertFalse(methodIsBound(myFixture.file, "other"))
+        val markers = myFixture.findAllGutters().filter { it.tooltipText?.contains("PHPStan baseline") == true }
+        assertEquals(2, markers.size)
+        assertTrue(markers.any { it.tooltipText!!.contains("Method App\\Service::save() has no return type specified.") })
+        assertTrue(markers.any { it.tooltipText!!.contains("Property App\\Service::\$value has no type specified.") })
+
+        val selected = project.service<BaselineIndexService>().entries(php.path).first { it.owner?.methodName == "save" }
+        val document = FileDocumentManager.getInstance().getDocument(neon)!!
+        WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "# comment\n") }
+        BaselineNavigation.navigate(project, selected)
+        PlatformTestUtil.waitWithEventsDispatching("Navigation did not select rawMessage", {
+            val editor = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).selectedTextEditor
+            editor?.document === document && editor.selectionModel.selectedText == "'Method App\\Service::save() has no return type specified.'"
+        }, 15)
+    }
 }

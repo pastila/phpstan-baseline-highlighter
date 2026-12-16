@@ -108,4 +108,32 @@ class BaselineNeonDocumentationTest : BasePlatformTestCase() {
         assertEquals("TEXT", plainNeon.language.id)
         assertEquals(1, targets(plainNeon, plainNeon.text.indexOf("Message")).size)
     }
+
+    fun testRawMessageDocumentationAndFormatChangeInvalidation() {
+        val rawSource = """
+            parameters:
+              ignoreErrors:
+                -
+                  rawMessage: 'Method App\Service::save() has no return type specified.'
+                  identifier: missingType.return
+                  count: 1
+                  path: ../src/File.php
+        """.trimIndent() + "\n"
+        val file = configure(rawSource, "raw-baseline.neon")
+        val entry = BaselineParser.parse(file.text).entries.single()
+        assertTrue(entry.rawMessage)
+        for (offset in listOf(entry.range.start + 3, entry.identifierRange!!.start + 2)) {
+            val target = targets(file, offset).single()
+            assertEquals("missingType.return", target.computePresentation().presentableText)
+            val hint = target.computeDocumentationHint()!!
+            assertTrue(hint.contains("Method App\\Service::save() has no return type specified."))
+            assertTrue(hint.contains("href=\"https://phpstan.org/error-identifiers/missingType.return\""))
+        }
+        val target = targets(file, entry.range.start).single()
+        val pointer = target.createPointer()
+        WriteCommandAction.runWriteCommandAction(project) {
+            myFixture.editor.document.setText(rawSource.replace("rawMessage:", "message:"))
+        }
+        assertNull(pointer.dereference())
+    }
 }

@@ -24,7 +24,7 @@ object BaselinePresentation {
                 else -> message("tooltip.class.file")
             }
             append("<br><b>${escape(label)}</b><br>")
-            append(escape(BaselineMessageClassifier.display(entry.message).take(500)))
+            append(escape(BaselineMessageClassifier.display(entry).take(500)))
             entry.identifier?.let { append("<br>identifier: ${escape(it)}") }
             val info = ErrorIdentifierDocumentation.lookup(entry.identifier)
             info.errorGroup?.let { append("<br>${escape(message("documentation.group", it))}") }

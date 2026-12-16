@@ -42,14 +42,14 @@ object BaselineNavigation {
             .setRenderer(object : SimpleListCellRenderer<IndexedEntry>() {
                 init { putClientProperty("html.disable", true) }
                 override fun customize(list: JList<out IndexedEntry>, value: IndexedEntry?, index: Int, selected: Boolean, hasFocus: Boolean) {
-                    text = value?.let { "${it.entry.identifier?.let { id -> "[$id] " }.orEmpty()}${BaselineMessageClassifier.display(it.entry.message).take(160)} — ${BaselinePathResolver.portable(it.sourcePath, project.basePath ?: "")}:${it.entry.line}" }.orEmpty()
+                    text = value?.let { "${it.entry.identifier?.let { id -> "[$id] " }.orEmpty()}${BaselineMessageClassifier.display(it.entry).take(160)} — ${BaselinePathResolver.portable(it.sourcePath, project.basePath ?: "")}:${it.entry.line}" }.orEmpty()
                 }
             })
             .setItemChosenCallback { navigate(project, it) }
             .createPopup()
     }
 
-    internal fun searchText(entry: IndexedEntry): String = "${entry.entry.identifier.orEmpty()} ${BaselineMessageClassifier.display(entry.entry.message)} ${entry.sourcePath}"
+    internal fun searchText(entry: IndexedEntry): String = "${entry.entry.identifier.orEmpty()} ${BaselineMessageClassifier.display(entry.entry)} ${entry.sourcePath}"
 
     data class Target(val file: com.intellij.openapi.vfs.VirtualFile, val stamp: Long, val entry: BaselineEntry)
 
@@ -61,7 +61,8 @@ object BaselineNavigation {
             Triple(file, document.immutableCharSequence.toString(), document.modificationStamp)
         } ?: return null
         val candidates = BaselineParser.parse(captured.second).entries.filter {
-            it.message == selected.entry.message && it.path == selected.entry.path && it.identifier == selected.entry.identifier && it.count == selected.entry.count
+            it.message == selected.entry.message && it.rawMessage == selected.entry.rawMessage &&
+                it.path == selected.entry.path && it.identifier == selected.entry.identifier && it.count == selected.entry.count
         }
         val target = candidates.singleOrNull() ?: candidates.firstOrNull { it.range == selected.entry.range } ?: return null
         return Target(captured.first, captured.third, target)

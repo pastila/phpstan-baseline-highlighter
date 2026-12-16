@@ -1,5 +1,23 @@
 # Проверки плагина
 
+## Поддержка `rawMessage` в версии 0.1.20
+
+Добавлена поддержка нового формата PHPStan baseline с полем `rawMessage`
+(строки в одинарных/двойных кавычках и без кавычек, inline-записи и смешанные
+файлы с `message`). Обновлены парсер, классификация владельцев без разбора PCRE,
+локатор NEON для Quick Documentation и переходов, отображение, навигация, импорт
+конфигураций и MCP (`messagePattern = null` для записей `rawMessage`).
+
+| Окружение | Результат |
+|---|---|
+| Raketa 2026.3 / `RK-263.8311.SNAPSHOT`, встроенный Raketa PHP, JBR 25, test framework `263.8311.35` | 126 тестов пройдено |
+| IDEA Ultimate 2025.2.6.2, JetBrains PHP `252.28539.13`, JDK 21 | 126 тестов пройдено |
+| `benchmarkBaselines` на актуальных baseline Ракеты (`../raketa`) | 27 файлов, 21 324 записи с `rawMessage`, 6 626 целевых файлов, 0 ошибок, ~202 мс |
+
+Собран `build/distributions/phpstan-baseline-highlighter-0.1.20.zip`.
+Проверки структуры и конфигурации пройдены. Plugin Verifier вернул
+**Compatible** для PhpStorm `PS-263.7307.215`.
+
 ## Raketa 263.8311 в версии 0.1.19
 
 Адаптер Raketa PHP использует новое расположение функции разрешения имён для

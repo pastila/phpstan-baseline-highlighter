@@ -150,4 +150,20 @@ class BaselinePathNavigationTest : BasePlatformTestCase() {
         configure("# path: ../src/Target.php\n" + source(), "comment.neon")
         assertNull(targets(myFixture.editor.document.text.indexOf("../src/Target.php")))
     }
+
+    fun testRawMessageEntryPathNavigationWorks() {
+        val rawSource = """
+            parameters:
+              ignoreErrors:
+                -
+                  rawMessage: 'Method App\Service::save() has no return type specified.'
+                  identifier: missingType.return
+                  path: ../src/Target.php
+        """.trimIndent() + "\n"
+        configure(rawSource, "raw-baseline.neon")
+        val offset = myFixture.editor.document.text.indexOf("../src/Target.php") + 3
+        val target = targets(offset)!!.single()
+        assertEquals("Target.php", target.containingFile.name)
+        assertNull(targets(myFixture.editor.document.text.indexOf("rawMessage:")))
+    }
 }

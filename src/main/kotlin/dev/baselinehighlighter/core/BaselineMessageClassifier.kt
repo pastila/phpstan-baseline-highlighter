@@ -29,8 +29,17 @@ object BaselineMessageClassifier {
             "(?:not exist|have only one public method)\\.?|(?:be named matching the regex|implement|extend) .+)$"
     )
 
-    fun owner(pattern: String): OwnerHint? {
-        val literal = literalPrefix(pattern) ?: return null
+    fun owner(entry: BaselineEntry): OwnerHint? =
+        if (entry.rawMessage) ownerFromLiteral(entry.message) else owner(entry.message)
+
+    fun owner(pattern: String): OwnerHint? = literalPrefix(pattern)?.let(::ownerFromLiteral)
+
+    fun display(entry: BaselineEntry): String =
+        if (entry.rawMessage) entry.message else display(entry.message)
+
+    fun display(pattern: String): String = literalPrefix(pattern)?.takeIf { it.isNotEmpty() } ?: pattern
+
+    internal fun ownerFromLiteral(literal: String): OwnerHint? {
         for (method in methodPatterns) {
             method.find(literal)?.let { return OwnerHint(it.groupValues[1].trimStart('\\'), it.groupValues[2]) }
         }
@@ -48,8 +57,6 @@ object BaselineMessageClassifier {
         architectureDeclaration.find(literal)?.let { return OwnerHint(it.groupValues[1].trimStart('\\')) }
         return null
     }
-
-    fun display(pattern: String): String = literalPrefix(pattern)?.takeIf { it.isNotEmpty() } ?: pattern
 
     /** Decode only start-anchored literal patterns with an optional end anchor; never execute PCRE. */
     private fun literalPrefix(pattern: String): String? {
